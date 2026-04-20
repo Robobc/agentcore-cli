@@ -90,3 +90,45 @@ export async function validateAwsCredentials(): Promise<void> {
     );
   }
 }
+
+/**
+ * Error thrown when AWS credentials belong to a different account than the target.
+ */
+export class AccountMismatchError extends Error {
+  /** The account ID from current AWS credentials */
+  readonly currentAccount: string;
+  /** The account ID configured in aws-targets.json */
+  readonly targetAccount: string;
+  /** The name of the deployment target */
+  readonly targetName: string;
+
+  constructor(currentAccount: string, targetAccount: string, targetName: string) {
+    const message =
+      `AWS credentials are for account ${currentAccount}, but target "${targetName}" ` +
+      `is configured for account ${targetAccount}.\n\n` +
+      `To fix this:\n` +
+      `  1. Switch to credentials for account ${targetAccount}\n` +
+      `  2. Or update aws-targets.json to use account ${currentAccount}`;
+    super(message);
+    this.name = 'AccountMismatchError';
+    this.currentAccount = currentAccount;
+    this.targetAccount = targetAccount;
+    this.targetName = targetName;
+  }
+}
+
+/**
+ * Validate that current AWS credentials match the target account.
+ * Throws AccountMismatchError if accounts don't match.
+ * Returns early without error if no credentials are available (let validateAwsCredentials handle that).
+ */
+export async function validateAccountMatch(targetAccount: string, targetName: string): Promise<void> {
+  const currentAccount = await detectAccount();
+  if (!currentAccount) {
+    // No credentials - let validateAwsCredentials() handle this
+    return;
+  }
+  if (currentAccount !== targetAccount) {
+    throw new AccountMismatchError(currentAccount, targetAccount, targetName);
+  }
+}

@@ -1,6 +1,6 @@
 import { ConfigIO, SecureCredentials } from '../../../lib';
 import type { DeployedState } from '../../../schema';
-import { AwsCredentialsError, validateAwsCredentials } from '../../aws/account';
+import { AwsCredentialsError, validateAccountMatch, validateAwsCredentials } from '../../aws/account';
 import { type CdkToolkitWrapper, type SwitchableIoHost, createSwitchableIoHost } from '../../cdk/toolkit-lib';
 import { getErrorMessage, isExpiredTokenError, isNoCredentialsError } from '../../errors';
 import type { ExecLogger } from '../../logging';
@@ -307,6 +307,12 @@ export function useCdkPreflight(options: PreflightOptions): PreflightResult {
         // Validate AWS credentials (deferred for teardown deploys until after confirmation)
         if (preflightContext.isTeardownDeploy) {
           try {
+            // First validate account match
+            const target = preflightContext.awsTargets[0];
+            if (target) {
+              await validateAccountMatch(target.account, target.name);
+            }
+            // Then validate credentials are working
             await validateAwsCredentials();
           } catch (err) {
             const errorMsg = formatError(err);
